@@ -1,0 +1,5 @@
+Sentinel-2 provides three levels of spatial resolution across its 13 spectral bands:
+
+10 meters: Four bands (B2: Blue, B3: Green, B4: Red, B8: Near-Infrared) offer high detail for urban monitoring, vegetation analysis, and detailed mapping. 
+20 meters: Six bands (B5, B6, B7, B8a, B11, B12) cover the red edge and shortwave infrared regions, useful for soil and vegetation property analysis. 
+60 meters: Three bands (B1: Coastal aerosol, B9: Water vapour, B10: Cirrus) are primarily used for atmospheric correction and monitoring atmospheric phenomena.

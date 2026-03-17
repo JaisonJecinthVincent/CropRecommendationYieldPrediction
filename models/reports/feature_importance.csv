@@ -1,0 +1,15 @@
+feature,importance
+num__latitude,0.45959707427944463
+num__avg_soil_moisture_pre,0.20187369340567368
+num__longitude,0.14145006628102674
+num__total_rainfall_pre,0.09243371044814727
+num__avg_temp_pre,0.06596410357864256
+num__Area (metre sq),0.03009055946073294
+cat__crop_type_pulses,0.0028948984652925683
+cat__crop_type_rice,0.0023253202716251265
+cat__crop_type_sugarcane,0.0007267484651484359
+cat__season_rabi,0.0006827076558939649
+cat__season_zaid,0.0006750252481849554
+cat__crop_type_sesame,0.0006088729938539755
+cat__crop_type_cocunut,0.0004028841229086091
+cat__crop_type_ground nut,0.00027433532342464835
