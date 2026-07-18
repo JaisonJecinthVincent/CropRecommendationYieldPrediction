@@ -1,70 +1,59 @@
 # Crop Yield Prediction Project Documentation
 
 ## 1) Project Goal
-This project now trains a **pre-sowing yield model** for crop decision support.
+This project trains a **yield prediction model** for crop decision support.
 
 It learns:
-- **Inputs:** pre-sowing environment + crop/season
+- **Inputs:** observed field/environment features + crop/season
 - **Output:** expected yield
 
-So the model approximates: `f(environment_before_sowing, crop_type) -> yield`.
+So the model approximates: `f(field_features, crop_type) -> yield`.
 
 ---
 
 ## 2) Files
-- `yield_prediction_dataset.csv` — raw row-level observations (dates across 2023)
-- `train_model.py` — preprocessing + training + reports + artifact save
-- `app.py` — Streamlit inference app aligned to new feature schema
+- `yield_prediction_dataset.csv` — source dataset used directly for training
+- `train_model.py` — cleaning + training + reports + artifact save
+- `app.py` — Streamlit inference app aligned to model feature metadata
 - `models/yield_prediction_pipeline.joblib` — saved trained artifact
-- `models/reports/` — metrics, importances, plots, and cycle-level training data snapshot
+- `models/reports/` — metrics, importances, and plots
 
 ---
 
-## 3) New Preprocessing Pipeline (`train_model.py`)
+## 3) Training Pipeline (`train_model.py`)
 
 ### A) Raw cleaning
 - Parses `date_of_image` with `dayfirst=True`
 - Converts numeric columns safely (`errors='coerce'`)
 - Normalizes `crop_type` to lowercase/trimmed
+- Derives `season` from month (`kuruvai`/`samba`/`thaladi`)
+- Adds assumed stage-aware features (`days_since_sowing`, `stage_progress`, `growth_stage`) from season calendar
+
+At inference time in the app, `growth_stage` is computed automatically from `days_since_sowing`
+and selected `season` using the same assumed season-duration logic.
 - Drops rows missing critical columns
 
-### B) Cycle-level construction
-Builds one row per `(field_id, crop_type)` group:
-- Sorts by date
-- Uses early fraction of rows as a **pre-window proxy**
-- Aggregates pre-window features:
-  - `avg_temp_pre`
-  - `total_rainfall_pre`
-  - `avg_soil_moisture_pre`
-- Adds context columns:
-  - `latitude`, `longitude`, `season`
-  - optional `Area (metre sq)`
-- Sets target `yield` as average of post-window yield values
-
-### C) Modeling
+### B) Modeling
+- Uses cleaned row-level dataset directly (no generated intermediate training dataset)
 - Numeric preprocessing: median imputation + standard scaling
 - Categorical preprocessing: most-frequent imputation + one-hot encoding
 - Regressor: `RandomForestRegressor(n_estimators=500, random_state=42)`
 - Train/test split: `test_size=0.2`, `random_state=42`
 
-### D) Reports and outputs
+### C) Reports and outputs
 - Saves metrics, feature importance, and plots under `models/reports/`
-- Saves built cycle-level dataset to:
-  - `models/reports/cycle_level_training_data.csv`
 - Saves model artifact with:
   - `pipeline`
-  - `numeric_features`, `categorical_features`
+  - `numeric_features`, `categorical_features`, `input_features`
   - `crop_options`, `season_options`
 
 ---
 
 ## 4) Inference App (`app.py`)
 
-The Streamlit app collects features aligned with training:
-- `latitude`, `longitude`
-- `avg_temp_pre`, `total_rainfall_pre`, `avg_soil_moisture_pre`
-- `season`, `crop_type`
-- `Area (metre sq)` only if expected by artifact
+The Streamlit app builds inputs from artifact metadata:
+- Numeric fields expected by the trained model (for example: `latitude`, `longitude`, `NDVI`, `GNDVI`, `NDWI`, `SAVI`, `soil_moisture`, `temperature`, `rainfall`)
+- Categorical fields expected by the trained model (typically `season`, `crop_type`)
 
 The app loads expected feature names from artifact metadata and builds a prediction row accordingly.
 
@@ -87,5 +76,5 @@ The app loads expected feature names from artifact metadata and builds a predict
 ---
 
 ## 6) Notes
-- This dataset does not include explicit sowing/harvest labels; preprocessing uses a **pre-window proxy strategy**.
-- For higher-fidelity recommendation systems, replace proxy windows with real crop calendars or true agronomic cycle boundaries.
+- Training is based solely on `yield_prediction_dataset.csv`.
+- No synthetic cycle-level or recommendation dataset is generated during training.

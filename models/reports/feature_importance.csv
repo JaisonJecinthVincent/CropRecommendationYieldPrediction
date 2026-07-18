@@ -1,15 +1,25 @@
 feature,importance
-num__latitude,0.45959707427944463
-num__avg_soil_moisture_pre,0.20187369340567368
-num__longitude,0.14145006628102674
-num__total_rainfall_pre,0.09243371044814727
-num__avg_temp_pre,0.06596410357864256
-num__Area (metre sq),0.03009055946073294
-cat__crop_type_pulses,0.0028948984652925683
-cat__crop_type_rice,0.0023253202716251265
-cat__crop_type_sugarcane,0.0007267484651484359
-cat__season_rabi,0.0006827076558939649
-cat__season_zaid,0.0006750252481849554
-cat__crop_type_sesame,0.0006088729938539755
-cat__crop_type_cocunut,0.0004028841229086091
-cat__crop_type_ground nut,0.00027433532342464835
+num__rainfall,0.7734671206512973
+num__NDVI,0.07105705824815267
+num__SAVI,0.06440763019585746
+cat__crop_type_sugarcane,0.016125861690506407
+num__soil_moisture,0.013223099778429701
+num__NDWI,0.012549749523767523
+num__stage_progress,0.010314937001682739
+num__GNDVI,0.008220756782986295
+num__latitude,0.007114978375779934
+num__days_since_sowing,0.006865676688435416
+num__temperature,0.006027448921271046
+num__longitude,0.004356050532507038
+cat__growth_stage_establishment,0.0016609135636747787
+cat__season_samba,0.0015177953530457996
+cat__season_kuruvai,0.0009485510651729601
+cat__growth_stage_vegetative,0.0007320438344427128
+cat__season_thaladi,0.0005847266335776413
+cat__growth_stage_reproductive,0.00032197988375174893
+cat__growth_stage_maturity,0.00031710813065228123
+cat__crop_type_rice,0.00010765285155555339
+cat__crop_type_ground nut,3.5049954150353626e-05
+cat__crop_type_pulses,2.196868397655379e-05
+cat__crop_type_sesame,2.005324984843009e-05
+cat__crop_type_cocunut,1.788405477642393e-06

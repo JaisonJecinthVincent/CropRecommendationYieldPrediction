@@ -1,0 +1,8 @@
+disaster_id,year,disaster_type,description,rainfall_factor,soil_moisture_factor,ndvi_factor,temperature_factor,expected_yield_loss_percent
+drought_2019,2019,drought,Severe drought with 60% below normal rainfall,0.40,0.50,0.70,1.15,35.0
+drought_2016,2016,drought,Extended dry spell reducing water availability,0.45,0.55,0.75,1.10,30.0
+drought_2015,2015,drought,Moderate drought affecting mid-season crop,0.55,0.65,0.80,1.05,20.0
+flood_2017,2017,flood,Major flooding causing waterlogging and crop damage,2.80,1.05,0.60,0.95,45.0
+flood_2014,2014,flood,Severe monsoon floods with excess water,2.50,1.00,0.65,0.90,40.0
+flood_2020,2020,flood,Localized flooding in delta region,1.80,0.95,0.75,0.98,25.0
+normal_2022,2022,normal,Near-normal conditions with adequate rainfall,1.0,1.0,1.0,1.0,0.0

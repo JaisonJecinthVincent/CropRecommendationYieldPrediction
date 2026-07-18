@@ -25,7 +25,17 @@ TARGET_COLUMN = "yield"
 DROP_COLUMNS = ["Unnamed: 14"]
 AREA_SOURCE_COLUMN = "Unnamed: 13"
 AREA_COLUMN = "Area (metre sq)"
-MODEL_EXCLUDE_COLUMNS = ["field_id", "sowing_date", "harvest_date", "cycle_duration_days"]
+MODEL_EXCLUDE_COLUMNS = ["field_id", "date_of_image", "date", "assumed_sowing_date"]
+SEASON_SOWING_REFERENCE = {
+    "kuruvai": (6, 15),
+    "samba": (10, 1),
+    "thaladi": (2, 1),
+}
+SEASON_ASSUMED_DURATION_DAYS = {
+    "kuruvai": 120,
+    "samba": 150,
+    "thaladi": 130,
+}
 
 RAW_REQUIRED_COLUMNS = [
     "field_id",
@@ -58,6 +68,8 @@ def load_dataset(csv_path: Path) -> pd.DataFrame:
 
     df["date"] = pd.to_datetime(df["date_of_image"], dayfirst=True, errors="coerce")
     df = df[df["date"].notna()].copy()
+    df["season"] = df["date"].dt.month.apply(infer_season_from_month)
+    df = add_assumed_stage_features(df)
 
     numeric_columns = [
         "latitude",
@@ -92,60 +104,60 @@ def load_dataset(csv_path: Path) -> pd.DataFrame:
 
 
 def infer_season_from_month(month: int) -> str:
-    if month in {6, 7, 8, 9, 10}:
-        return "kharif"
-    if month in {11, 12, 1, 2, 3}:
-        return "rabi"
-    return "zaid"
+    if month in {6, 7, 8, 9}:
+        return "kuruvai"
+    if month in {10, 11, 12, 1}:
+        return "samba"
+    return "thaladi"
 
 
-def build_cycle_level_dataset(
-    df: pd.DataFrame,
-    pre_fraction: float = 0.30,
-    min_pre_rows: int = 3,
-) -> pd.DataFrame:
-    grouped_rows: list[dict] = []
+def infer_growth_stage(stage_progress: float) -> str:
+    if stage_progress < 0.20:
+        return "establishment"
+    if stage_progress < 0.50:
+        return "vegetative"
+    if stage_progress < 0.80:
+        return "reproductive"
+    return "maturity"
 
-    for (field, crop), group in df.groupby(["field_id", "crop_type"], sort=False):
-        group = group.sort_values("date").reset_index(drop=True)
-        if group.empty:
-            continue
 
-        pre_count = max(min_pre_rows, int(np.ceil(len(group) * pre_fraction)))
-        pre_count = min(pre_count, max(1, len(group) - 1))
+def add_assumed_stage_features(df: pd.DataFrame) -> pd.DataFrame:
+    stage_aware = df.copy()
+    assumed_sowing_dates = []
+    days_since_sowing_values = []
+    stage_progress_values = []
+    growth_stage_values = []
 
-        pre = group.iloc[:pre_count]
-        post = group.iloc[pre_count:]
+    for _, row in stage_aware.iterrows():
+        season = str(row["season"]).strip().lower()
+        observation_date = row["date"]
 
-        sowing_date = post["date"].min() if not post.empty else group["date"].iloc[-1]
-        harvest_date = group["date"].max()
-        cycle_duration_days = int((harvest_date - sowing_date).days)
+        sowing_month, sowing_day = SEASON_SOWING_REFERENCE.get(
+            season,
+            (int(observation_date.month), 1),
+        )
 
-        row = {
-            "field_id": field,
-            "crop_type": crop,
-            "season": infer_season_from_month(int(sowing_date.month)),
-            "sowing_date": sowing_date,
-            "harvest_date": harvest_date,
-            "latitude": group["latitude"].iloc[0],
-            "longitude": group["longitude"].iloc[0],
-            "avg_temp_pre": pre["temperature"].mean(),
-            "total_rainfall_pre": pre["rainfall"].sum(),
-            "avg_soil_moisture_pre": pre["soil_moisture"].mean(),
-            "cycle_duration_days": cycle_duration_days,
-            TARGET_COLUMN: post[TARGET_COLUMN].mean() if not post.empty else group[TARGET_COLUMN].mean(),
-        }
+        sowing_year = int(observation_date.year)
+        if int(observation_date.month) < sowing_month:
+            sowing_year -= 1
 
-        if AREA_COLUMN in group.columns:
-            row[AREA_COLUMN] = group[AREA_COLUMN].mean()
+        sowing_date = pd.Timestamp(year=sowing_year, month=sowing_month, day=sowing_day)
+        days_since_sowing = max(0, int((observation_date - sowing_date).days))
 
-        grouped_rows.append(row)
+        duration_days = SEASON_ASSUMED_DURATION_DAYS.get(season, 120)
+        stage_progress = min(1.0, max(0.0, days_since_sowing / duration_days))
+        growth_stage = infer_growth_stage(stage_progress)
 
-    cycle_df = pd.DataFrame(grouped_rows)
-    if cycle_df.empty:
-        raise ValueError("No cycle-level rows were generated from the dataset.")
+        assumed_sowing_dates.append(sowing_date)
+        days_since_sowing_values.append(days_since_sowing)
+        stage_progress_values.append(stage_progress)
+        growth_stage_values.append(growth_stage)
 
-    return cycle_df
+    stage_aware["assumed_sowing_date"] = assumed_sowing_dates
+    stage_aware["days_since_sowing"] = days_since_sowing_values
+    stage_aware["stage_progress"] = stage_progress_values
+    stage_aware["growth_stage"] = growth_stage_values
+    return stage_aware
 
 
 def cap_outliers_iqr(df: pd.DataFrame, numeric_columns: list[str]) -> pd.DataFrame:
@@ -379,26 +391,16 @@ def train_and_save_model(
     report_dir: Path,
     top_features: int,
 ) -> None:
-    raw_data = load_dataset(csv_path)
-    data = build_cycle_level_dataset(raw_data)
+    data = load_dataset(csv_path)
 
     if AREA_COLUMN in data.columns and data[AREA_COLUMN].notna().sum() == 0:
         data = data.drop(columns=[AREA_COLUMN])
         print(f"Dropped '{AREA_COLUMN}' because it has no observed values in the dataset.")
 
-    cycle_path = report_dir / "cycle_level_training_data.csv"
-    report_dir.mkdir(parents=True, exist_ok=True)
-    data.to_csv(cycle_path, index=False)
-    print(f"Saved cycle-level training data: {cycle_path}")
-
     numeric_for_capping = [
-        "latitude",
-        "longitude",
-        "avg_temp_pre",
-        "total_rainfall_pre",
-        "avg_soil_moisture_pre",
-        "cycle_duration_days",
-        AREA_COLUMN,
+        column
+        for column in data.select_dtypes(include=["number"]).columns.tolist()
+        if column != TARGET_COLUMN and column not in MODEL_EXCLUDE_COLUMNS
     ]
 
     existing_numeric_for_capping = [column for column in numeric_for_capping if column in data.columns]
@@ -431,8 +433,10 @@ def train_and_save_model(
             "pipeline": pipeline,
             "numeric_features": numeric_features,
             "categorical_features": categorical_features,
+            "input_features": x.columns.tolist(),
             "crop_options": sorted(data["crop_type"].unique().tolist()),
             "season_options": sorted(data["season"].unique().tolist()) if "season" in data.columns else [],
+            "stage_options": sorted(data["growth_stage"].unique().tolist()) if "growth_stage" in data.columns else [],
         },
         output_model_path,
     )
